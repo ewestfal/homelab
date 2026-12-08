@@ -1,0 +1,124 @@
+# CLAUDE.md
+
+Infrastructure as Code for a self-hosted home environment: Proxmox, OpenTofu, Ansible.
+This repo will hold all of the home IaC. It grows one service at a time.
+
+## This repository is public
+
+The code here must be reusable and must not reveal anything about the real environment.
+
+- **Never commit environment-specific values:** IP addresses, hostnames, domain names, VM IDs,
+  node, storage or bridge names, hardware details, usernames, SSH keys, or anything else that
+  describes the real home network.
+- **Never commit secrets or state:** state files, saved plans, real `*.tfvars`, `.env`, API tokens,
+  passwords, private keys, ACME or certificate keys, Ansible vault files or passwords, encryption keys.
+- Everything site-specific comes in through **variables, inventory and env vars that live outside
+  the repo**. Commit only `*.example` files with obviously fake placeholders
+  (`192.0.2.x`, `example.com`, `<proxmox-node>`).
+- Keep `.gitignore` strict, and check `git diff --staged` for leaked values before every commit.
+- Use RFC 5737 / RFC 2606 documentation values in examples, docs and comments. Don't write real
+  values into examples, docs or comments, and don't put them in commit messages either.
+
+**Where the real values live:** outside the repo (proposed: `~/.config/homelab/`, not decided yet),
+for example `home.tfvars`, the Ansible inventory and a secrets env file. Pass them in explicitly
+(`-var-file`, `-i`), or through a password manager or env vars. The environment inventory and the
+ChatGPT project handoff (`home-ops-claude-code-handoff.md`) are kept there too. Ask the owner for
+their location if you need them.
+
+## Current focus
+
+**Provision an nginx reverse proxy VM on Proxmox with OpenTofu, then configure it with Ansible.**
+This is the first resource managed by IaC. It will put trusted HTTPS in front of Home Assistant
+and Immich, and later supply the public HTTPS endpoint that the manual Alexa Smart Home
+skill (AWS Lambda) needs.
+
+Steps, each one reviewed before the next:
+1. Read-only discovery (Proxmox version, node, storage, bridges, free VM IDs, network). The results
+   go in the external config, **not** this repo.
+2. Write the OpenTofu config for the proxy VM, then `fmt` / `validate` / `plan`. **Stop for owner review.**
+3. Apply the approved plan. Verify cloud-init, SSH and the guest agent.
+4. Use Ansible to install and configure nginx. Test routing **on the LAN only**.
+5. Later, each needing approval: domain, DNS, certificates, router port forward, public exposure.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| IaC engine | **OpenTofu**. Run `tofu`, never `terraform`. |
+| Directory name | **`terraform/`** (convention, kept on purpose). Files use `.tf`. |
+| Reverse proxy | **Plain nginx**, config kept in Git. No Nginx Proxy Manager or other GUI as the source of truth. |
+| Proxy guest | Small Debian 13 **VM** (not LXC), around 1–2 vCPU, 1–2 GB RAM, 8–16 GB disk. |
+| Config management | Ansible, idempotent |
+| Proxmox provider | `bpg/proxmox` (proposed). Check compatibility with the installed PVE version and pin the version you tested. |
+| Execution host | The owner's Mac. A dedicated management VM may come later. |
+| State | Local, encrypted (OpenTofu native state encryption), stored and backed up outside the repo. Remote backend later. |
+| Alexa | Manual Alexa Smart Home skill + Lambda, not a subscription. This is a later phase. |
+
+Still open, so ask rather than assume: nginx as a host package vs a Docker container; the domain
+and DNS provider (Cloudflare proposed); the ACME challenge method (certbot HTTP-01 vs DNS-01);
+whether WAN inbound 443 is possible (residential ISP gateway; check for CGNAT); whether Immich is
+public or VPN-only; where exactly the external config lives.
+
+## Existing environment (brownfield: do NOT manage or modify yet)
+
+Proxmox VE, a Home Assistant OS VM, an Immich VM (Docker Compose) and a NAS backup target were
+all installed by hand and are in production (home automation and irreplaceable family photos).
+They are **not** in OpenTofu state, so don't import them, recreate them or change them unless asked.
+The Proxmox host is old and has limited resources, so keep new guests small.
+
+Check facts (addresses, IDs, storage, bridges) against the live system before using them, and
+never hardcode common defaults like `vmbr0` or `local-lvm`. Make them variables.
+
+## Repository layout (planned; create directories only when needed)
+
+```
+terraform/environments/home/   # root module: versions.tf, providers.tf, main.tf, variables.tf, outputs.tf
+                               # + terraform.tfvars.example (placeholders only)
+terraform/modules/proxmox-vm/  # reusable VM module
+ansible/                       # playbooks/, roles/ (e.g. nginx), inventory.example.yml
+services/reverse-proxy/        # nginx config templates (values filled in from variables)
+docs/                          # architecture, deployment, disaster recovery runbooks (generic)
+```
+
+Separate state roots (Proxmox, DNS, AWS) are fine once their lifecycles diverge. Don't force one big state.
+
+## Commands
+
+```sh
+cd terraform/environments/home
+tofu fmt -check -recursive
+tofu init
+tofu validate
+tofu plan -var-file="$HOMELAB_CONFIG/home.tfvars" -out="$HOMELAB_CONFIG/tfplan"  # owner reviews
+tofu apply "$HOMELAB_CONFIG/tfplan"
+
+ansible-playbook -i "$HOMELAB_CONFIG/inventory.yml" ansible/playbooks/reverse-proxy.yml --check --diff
+nginx -t                   # on the proxy, before every reload
+```
+
+(`$HOMELAB_CONFIG` is the external config directory; the final convention is still to be agreed.)
+
+## Rules
+
+- **Get approval first** for: `tofu apply`/`destroy`, anything that changes the existing VMs,
+  firewall or router changes, public DNS or exposure, and anything that costs money.
+  Explain the command first.
+- Read every `tofu plan`. It must not create, change or destroy the existing HA or Immich VMs.
+- Don't claim access to infrastructure, or that something worked, without checking it.
+  No remote commands without confirmed access.
+- Pin tool, provider and image versions. Look up current versions and provider schemas in the docs
+  instead of guessing them.
+- Small, reviewable changes. Commit only when asked.
+- **Do commit** `.terraform.lock.hcl`. The Proxmox API token gets a dedicated user with least
+  privilege, and TLS verification stays on (trust the PVE CA rather than turning on `insecure`).
+
+### nginx requirements (when writing the proxy config)
+
+- One hostname per app (e.g. `ha.<domain>`, `photos.<domain>`). Don't serve Immich under a subpath.
+- WebSocket upgrade headers (both apps), `X-Forwarded-For` / `X-Forwarded-Proto` / `Host`.
+- Immich: large `client_max_body_size` (multi-GB video uploads) and long proxy timeouts. Follow
+  Immich's official reverse-proxy docs for the installed version.
+- Home Assistant then needs `http.use_x_forwarded_for: true` and `http.trusted_proxies` set to the
+  **proxy's IP only**. Merge this with the existing `http:` settings and don't trust the whole LAN.
+- Never proxy Proxmox, the NAS, MQTT, SSH or admin UIs to the internet. The router forwards only to the proxy.
+- Document how ACME renewal works and how to roll it back (remove the port forward or DNS record).

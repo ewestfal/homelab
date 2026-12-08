@@ -1,0 +1,121 @@
+# This repository is public. Environment-specific values, secrets and state live
+# outside the repo (see CLAUDE.md). Commit only *.example files with placeholders.
+
+# ---------------------------------------------------------------------------
+# OpenTofu / Terraform
+# ---------------------------------------------------------------------------
+# Provider/module cache
+.terraform/
+# State and backups (even encrypted state stays out of Git)
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+# Saved plans may contain secrets
+*.tfplan
+tfplan
+*.plan
+# Variable files hold real environment values; only examples are committed
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+# Local overrides
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# CLI config and crash logs
+.terraformrc
+terraform.rc
+crash.log
+crash.*.log
+# NOTE: .terraform.lock.hcl IS committed (pins provider checksums)
+
+# ---------------------------------------------------------------------------
+# Ansible
+# ---------------------------------------------------------------------------
+# Real inventories live outside the repo; only inventory*.example.* is committed
+inventory.yml
+inventory.yaml
+inventory.ini
+hosts
+hosts.yml
+hosts.yaml
+hosts.ini
+host_vars/
+group_vars/
+# Vault files and passwords
+vault.yml
+vault.yaml
+*.vault.yml
+*.vault.yaml
+.vault_pass*
+vault_pass*
+vault-password*
+*.retry
+.ansible/
+ansible.log
+
+# ---------------------------------------------------------------------------
+# Secrets, credentials and keys
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+secrets/
+secrets.yml
+secrets.yaml
+secrets.json
+*.secret
+*.secrets
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.age
+*.gpg
+*.asc
+.netrc
+credentials
+credentials.json
+*.token
+kubeconfig*
+
+# ---------------------------------------------------------------------------
+# Local environment config (should live in $HOMELAB_CONFIG, not here)
+# ---------------------------------------------------------------------------
+*.local
+*.local.*
+local/
+handoff*.md
+*-handoff.md
+
+# ---------------------------------------------------------------------------
+# Logs, dumps and debug output
+# ---------------------------------------------------------------------------
+*.log
+*.dump
+*.sql
+*.sql.gz
+
+# ---------------------------------------------------------------------------
+# Claude Code (personal/local settings)
+# ---------------------------------------------------------------------------
+.claude/settings.local.json
+
+# ---------------------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------------------
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
