@@ -19,11 +19,17 @@ The code here must be reusable and must not reveal anything about the real envir
 - Use RFC 5737 / RFC 2606 documentation values in examples, docs and comments. Don't write real
   values into examples, docs or comments, and don't put them in commit messages either.
 
-**Where the real values live:** outside the repo (proposed: `~/.config/homelab/`, not decided yet),
-for example `home.tfvars`, the Ansible inventory and a secrets env file. Pass them in explicitly
-(`-var-file`, `-i`), or through a password manager or env vars. The environment inventory and the
-ChatGPT project handoff (`home-ops-claude-code-handoff.md`) are kept there too. Ask the owner for
-their location if you need them.
+**Where the real values live:** a separate **private** repo, `homelab-config`, cloned next to this
+one and referenced as `$HOMELAB_CONFIG` (`export HOMELAB_CONFIG="$HOME/Projects/homelab-config"`).
+- **Committed there (non-secret):** `home.tfvars`, the Ansible inventory, `group_vars/` and `host_vars/`, and `docs/` (the environment
+  inventory, discovery results, and the ChatGPT project handoff `home-ops-claude-code-handoff.md`).
+- **Never committed, even there:** secrets and state. Local OpenTofu state lives in
+  `$HOMELAB_CONFIG/state/` (gitignored, encrypted, backed up separately).
+- **Secrets live in 1Password** and are injected at runtime with the 1Password CLI (`op`), e.g.
+  `op run --env-file="$HOMELAB_CONFIG/<file>.env.tpl" -- tofu plan ...`. The template holds only
+  `op://vault/item/field` references and goes in the config repo. Never write secret values to disk,
+  never echo them, and don't pass them as CLI arguments (they'd show up in shell history and `ps`).
+- Pass the values in explicitly (`-var-file`, `-i`). Don't copy them into this repo.
 
 ## Current focus
 
@@ -51,13 +57,15 @@ Steps, each one reviewed before the next:
 | Config management | Ansible, idempotent |
 | Proxmox provider | `bpg/proxmox` (proposed). Check compatibility with the installed PVE version and pin the version you tested. |
 | Execution host | The owner's Mac. A dedicated management VM may come later. |
-| State | Local, encrypted (OpenTofu native state encryption), stored and backed up outside the repo. Remote backend later. |
+| Environment config | Private `homelab-config` repo (`$HOMELAB_CONFIG`) |
+| Secrets | **1Password**, injected at runtime via `op run` / `op://` references |
+| State | Local, encrypted (OpenTofu native state encryption), in `$HOMELAB_CONFIG/state/` (gitignored), backed up separately. Remote backend later. |
 | Alexa | Manual Alexa Smart Home skill + Lambda, not a subscription. This is a later phase. |
 
 Still open, so ask rather than assume: nginx as a host package vs a Docker container; the domain
 and DNS provider (Cloudflare proposed); the ACME challenge method (certbot HTTP-01 vs DNS-01);
 whether WAN inbound 443 is possible (residential ISP gateway; check for CGNAT); whether Immich is
-public or VPN-only; where exactly the external config lives.
+public or VPN-only.
 
 ## Existing environment (brownfield: do NOT manage or modify yet)
 
@@ -96,7 +104,7 @@ ansible-playbook -i "$HOMELAB_CONFIG/inventory.yml" ansible/playbooks/reverse-pr
 nginx -t                   # on the proxy, before every reload
 ```
 
-(`$HOMELAB_CONFIG` is the external config directory; the final convention is still to be agreed.)
+(`$HOMELAB_CONFIG` is the local clone of the private `homelab-config` repo.)
 
 ## Rules
 
