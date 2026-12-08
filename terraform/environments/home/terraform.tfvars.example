@@ -1,0 +1,34 @@
+# Example values only (RFC 5737 / RFC 2606). Copy to your private config location,
+# fill in real values, and pass it with: tofu plan -var-file=<path>/home.tfvars
+#
+# Secrets are NOT set here. They come from the password manager as environment variables:
+#   PROXMOX_VE_API_TOKEN   = <user>@<realm>!<token-id>=<secret>
+#   TF_VAR_state_passphrase = <long random passphrase>
+
+proxmox_endpoint    = "https://192.0.2.10:8006/"
+proxmox_node        = "<proxmox-node>"
+iac_pool_id         = "iac"
+vm_datastore_id     = "<vm-storage>"
+network_bridge      = "<bridge>"
+image_datastore_id  = "<image-storage>"
+
+# From https://cloud.debian.org/images/cloud/trixie/<build>/ and that build's SHA512SUMS
+cloud_image = {
+  url       = "https://cloud.debian.org/images/cloud/trixie/YYYYMMDD-NNNN/debian-13-genericcloud-amd64-YYYYMMDD-NNNN.qcow2"
+  file_name = "debian-13-genericcloud-amd64-YYYYMMDD-NNNN.qcow2"
+  checksum  = "<sha512 from SHA512SUMS>"
+}
+
+ipv4_gateway = "192.0.2.1"
+dns_servers  = ["192.0.2.1"]
+
+admin_username  = "admin"
+ssh_public_keys = ["ssh-ed25519 AAAA...example user@example.com"]
+
+reverse_proxy = {
+  vm_id        = 900
+  ipv4_address = "192.0.2.20/24"
+  cpu_cores    = 1
+  memory_mb    = 1024
+  disk_size_gb = 8
+}
