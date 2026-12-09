@@ -1,0 +1,21 @@
+# Example values only (RFC 5737 / RFC 2606). Copy to your private config location as
+# dns.tfvars; scripts/tofu passes it automatically.
+#
+# Secrets are NOT set here. scripts/tofu supplies them from the password manager:
+#   CLOUDFLARE_API_TOKEN = <token with Zone > DNS > Edit on this zone only>
+#   TF_ENCRYPTION        = key_provider "pbkdf2" "state" { passphrase = "<long random passphrase>" }
+
+zone_id   = "0123456789abcdef0123456789abcdef"
+zone_name = "example.com"
+
+records = {
+  # LAN-only names: public records that point at the reverse proxy's private address.
+  home = {
+    type    = "A"
+    content = "192.0.2.20"
+  }
+  photos = {
+    type    = "A"
+    content = "192.0.2.20"
+  }
+}

@@ -1,6 +1,9 @@
+# The certbot role needs CERTBOT_CLOUDFLARE_API_TOKEN on first run (or to rotate it):
+#   op run --env-file="$HOMELAB_CONFIG/ansible.env.tpl" -- ansible-playbook playbooks/reverse-proxy.yml
 - name: Configure the reverse proxy VM
   hosts: reverse_proxy
   become: true
   roles:
-    - base
-    - nginx
+    - { role: base, tags: [base] }
+    - { role: certbot, tags: [certbot] }
+    - { role: nginx, tags: [nginx] }

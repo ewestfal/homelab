@@ -1,5 +1,14 @@
-# Port nginx listens on. Plain HTTP on the LAN for now; TLS is added in a later step.
+# Ports nginx listens on.
 nginx_listen_port: 80
+nginx_tls_listen_port: 443
+
+# TLS certificate for all sites (e.g. a wildcard from role certbot). When both paths are set,
+# every site is served over HTTPS (HTTP/2) and plain HTTP redirects to it. Leave them empty
+# for HTTP only.
+#   nginx_tls_certificate: /etc/letsencrypt/live/example.com/fullchain.pem
+#   nginx_tls_certificate_key: /etc/letsencrypt/live/example.com/privkey.pem
+nginx_tls_certificate: ""
+nginx_tls_certificate_key: ""
 
 # One entry per proxied app, one hostname each (never a subpath). Set the real list in the
 # private config repo (group_vars). Example with documentation-only values:

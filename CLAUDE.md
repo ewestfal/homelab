@@ -61,11 +61,15 @@ Steps, each one reviewed before the next:
 | Secrets | **1Password**, injected at runtime via `op run` / `op://` references |
 | State | Local, encrypted (OpenTofu native state encryption), in `$HOMELAB_CONFIG/state/` (gitignored), backed up separately. Remote backend later. |
 | Alexa | Manual Alexa Smart Home skill + Lambda, not a subscription. This is a later phase. |
+| nginx install | **Debian package** on the VM (not Docker), so security fixes come with unattended-upgrades |
+| DNS | **Cloudflare**, records managed by OpenTofu in their own state root (`terraform/environments/dns`) |
+| Certificates | **Let's Encrypt wildcard via certbot DNS-01** (Cloudflare plugin, Debian packages). No inbound port needed. See `docs/dns-and-certificates.md`. |
+| Cloudflare tokens | Two, both DNS Edit on the one zone: one for OpenTofu (workstation only), one for certbot (stored root-only on the proxy for renewals) |
+| LAN name resolution | Public DNS-only A records pointing at the proxy's private IP |
 
-Still open, so ask rather than assume: nginx as a host package vs a Docker container; the domain
-and DNS provider (Cloudflare proposed); the ACME challenge method (certbot HTTP-01 vs DNS-01);
-whether WAN inbound 443 is possible (residential ISP gateway; check for CGNAT); whether Immich is
-public or VPN-only.
+Still open, so ask rather than assume: whether WAN inbound 443 is possible (residential ISP
+gateway; check for CGNAT); whether Immich is public or VPN-only; how the public names will
+resolve inside the LAN once something is exposed (split DNS vs hairpin NAT).
 
 ## Existing environment (brownfield: do NOT manage or modify yet)
 
@@ -101,8 +105,12 @@ scripts/tofu home validate
 scripts/tofu home plan -out="$HOMELAB_CONFIG/tfplan"      # owner reviews
 scripts/tofu home apply "$HOMELAB_CONFIG/tfplan"
 
-ansible-playbook -i "$HOMELAB_CONFIG/inventory.yml" ansible/playbooks/reverse-proxy.yml --check --diff
-nginx -t                   # on the proxy, before every reload
+scripts/tofu dns plan -out="$HOMELAB_CONFIG/dns.tfplan"   # Cloudflare records; same flow
+
+# Ansible (run from ansible/; ansible.cfg points at the inventory in $HOMELAB_CONFIG).
+# op run supplies CERTBOT_CLOUDFLARE_API_TOKEN; it's only required on first run or to rotate it.
+op run --env-file="$HOMELAB_CONFIG/ansible.env.tpl" -- ansible-playbook playbooks/reverse-proxy.yml --check --diff
+nginx -t                   # on the proxy, before every reload (the roles' handlers do this)
 ```
 
 (`$HOMELAB_CONFIG` is the local clone of the private `homelab-config` repo. Non-interactive

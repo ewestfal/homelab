@@ -1,0 +1,90 @@
+- name: Check certificate settings
+  ansible.builtin.assert:
+    that:
+      - certbot_cert_name | length > 0
+      - certbot_domains | length > 0
+    fail_msg: "Set certbot_cert_name and certbot_domains (see roles/certbot/defaults/main.yml)."
+    quiet: true
+
+- name: Install certbot with the Cloudflare DNS plugin
+  ansible.builtin.apt:
+    name:
+      - certbot
+      - python3-certbot-dns-cloudflare
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read the Cloudflare token from the environment
+  ansible.builtin.set_fact:
+    certbot_cloudflare_token: "{{ lookup('ansible.builtin.env', certbot_cloudflare_token_env) }}"
+  no_log: true
+
+- name: Check for an existing credentials file
+  ansible.builtin.stat:
+    path: "{{ certbot_credentials_file }}"
+  register: certbot_credentials
+
+- name: Require the token when no credentials file exists yet
+  ansible.builtin.assert:
+    that: certbot_cloudflare_token | length > 0 or certbot_credentials.stat.exists
+    fail_msg: >-
+      {{ certbot_cloudflare_token_env }} is not set. Run the playbook under
+      op run --env-file=<config>/ansible.env.tpl -- ansible-playbook ...
+    quiet: true
+
+- name: Write the Cloudflare credentials file (root only)
+  ansible.builtin.copy:
+    dest: "{{ certbot_credentials_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      # Managed by Ansible (homelab repo, role certbot). Local changes will be overwritten.
+      dns_cloudflare_api_token = {{ certbot_cloudflare_token }}
+  when: certbot_cloudflare_token | length > 0
+  no_log: true
+  diff: false
+
+- name: Create the deploy-hook directory
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Reload nginx after each renewal (only if its configuration tests clean)
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/renewal-hooks/deploy/50-reload-nginx
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      # Managed by Ansible (homelab repo, role certbot).
+      set -e
+      /usr/sbin/nginx -t -q
+      systemctl reload nginx
+
+# Issues the certificate once. To change certbot_domains later, re-run certbot by hand with
+# --cert-name <name> --expand (or delete and re-issue); this task won't touch an existing one.
+- name: Obtain the certificate
+  ansible.builtin.command:
+    argv: >-
+      {{ ['certbot', 'certonly', '--non-interactive', '--agree-tos',
+          '--register-unsafely-without-email',
+          '--dns-cloudflare',
+          '--dns-cloudflare-credentials', certbot_credentials_file,
+          '--dns-cloudflare-propagation-seconds', certbot_propagation_seconds | string,
+          '--cert-name', certbot_cert_name]
+         + (certbot_domains | map('regex_replace', '^', '--domain=') | list) }}
+    creates: "/etc/letsencrypt/live/{{ certbot_cert_name }}/fullchain.pem"
+  tags: [certbot_issue]
+
+- name: Ensure the renewal timer is active
+  ansible.builtin.systemd_service:
+    name: certbot.timer
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"   # not installed yet in a first --check run

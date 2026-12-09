@@ -1,5 +1,5 @@
 # {{ ansible_managed }}
-# (server_tokens off is already set in Debian's stock nginx.conf.)
+# (server_tokens and ssl_protocols are already set in Debian's stock nginx.conf.)
 
 # Send "Connection: upgrade" only for WebSocket requests, "close" otherwise.
 map $http_upgrade $connection_upgrade {
@@ -15,3 +15,17 @@ server {
     server_name _;
     return 444;
 }
+{% if nginx_tls_certificate and nginx_tls_certificate_key %}
+
+ssl_session_cache   shared:SSL:10m;
+ssl_session_timeout 1d;
+ssl_session_tickets off;
+
+# The same for HTTPS: unknown names get no certificate and no response.
+server {
+    listen {{ nginx_tls_listen_port }} ssl default_server;
+    listen [::]:{{ nginx_tls_listen_port }} ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+{% endif %}

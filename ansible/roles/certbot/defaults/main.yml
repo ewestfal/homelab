@@ -1,0 +1,16 @@
+# Let's Encrypt certificate via the DNS-01 challenge with Cloudflare. Nothing needs to be
+# reachable from the internet. Set the real values in the private config repo (group_vars):
+#
+#   certbot_cert_name: example.com           # directory name under /etc/letsencrypt/live/
+#   certbot_domains: ["*.example.com"]
+certbot_cert_name: ""
+certbot_domains: []
+
+# Seconds to wait for the challenge TXT record to propagate before validation.
+certbot_propagation_seconds: 30
+
+# The Cloudflare API token (Zone > DNS > Edit on this zone only) is read from this environment
+# variable, set by `op run` from the password manager. It is written to the proxy, root-only,
+# because unattended renewals need it. When the variable is unset, an existing file is kept.
+certbot_cloudflare_token_env: CERTBOT_CLOUDFLARE_API_TOKEN
+certbot_credentials_file: /etc/letsencrypt/cloudflare.ini

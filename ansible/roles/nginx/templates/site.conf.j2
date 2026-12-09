@@ -1,8 +1,26 @@
 # {{ ansible_managed }}
+{% set tls = nginx_tls_certificate and nginx_tls_certificate_key %}
+{% if tls %}
 
 server {
     listen {{ nginx_listen_port }};
     listen [::]:{{ nginx_listen_port }};
+    server_name {{ site.server_name }};
+    return 301 https://$host$request_uri;
+}
+{% endif %}
+
+server {
+{% if tls %}
+    listen {{ nginx_tls_listen_port }} ssl;
+    listen [::]:{{ nginx_tls_listen_port }} ssl;
+    http2 on;
+    ssl_certificate     {{ nginx_tls_certificate }};
+    ssl_certificate_key {{ nginx_tls_certificate_key }};
+{% else %}
+    listen {{ nginx_listen_port }};
+    listen [::]:{{ nginx_listen_port }};
+{% endif %}
     server_name {{ site.server_name }};
 
     client_max_body_size {{ site.client_max_body_size | default('1m') }};
