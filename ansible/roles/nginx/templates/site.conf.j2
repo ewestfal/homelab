@@ -1,0 +1,33 @@
+# {{ ansible_managed }}
+
+server {
+    listen {{ nginx_listen_port }};
+    listen [::]:{{ nginx_listen_port }};
+    server_name {{ site.server_name }};
+
+    client_max_body_size {{ site.client_max_body_size | default('1m') }};
+{% if not (site.request_buffering | default(true)) %}
+    proxy_request_buffering off;
+    client_body_buffer_size 1024k;
+{% endif %}
+
+    location / {
+        proxy_pass {{ site.upstream }};
+        proxy_http_version 1.1;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade           $http_upgrade;
+        proxy_set_header Connection        $connection_upgrade;
+
+        proxy_redirect off;
+{% if not (site.response_buffering | default(true)) %}
+        proxy_buffering off;
+{% endif %}
+        proxy_read_timeout {{ site.proxy_timeout | default('60s') }};
+        proxy_send_timeout {{ site.proxy_timeout | default('60s') }};
+        send_timeout       {{ site.proxy_timeout | default('60s') }};
+    }
+}

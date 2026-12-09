@@ -1,0 +1,21 @@
+# Port nginx listens on. Plain HTTP on the LAN for now; TLS is added in a later step.
+nginx_listen_port: 80
+
+# One entry per proxied app, one hostname each (never a subpath). Set the real list in the
+# private config repo (group_vars). Example with documentation-only values:
+#
+# nginx_sites:
+#   - name: home-assistant            # file name in sites-available/sites-enabled
+#     server_name: home.example.com
+#     upstream: http://192.0.2.30:8123
+#     response_buffering: false       # stream responses straight through
+#   - name: immich
+#     server_name: photos.example.com
+#     upstream: http://192.0.2.31:2283
+#     client_max_body_size: 50000M    # multi-GB video uploads
+#     request_buffering: false        # stream uploads instead of spooling them on the proxy
+#     proxy_timeout: 600s
+#
+# Optional keys and their defaults: client_max_body_size (1m), proxy_timeout (60s),
+# request_buffering (true), response_buffering (true).
+nginx_sites: []

@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# Loaded via Include in /etc/ssh/sshd_config. The first value set for an option wins, and
+# this file sorts before cloud-init's 50-cloud-init.conf.
+{% for key, value in base_sshd_settings.items() %}
+{{ key }} {{ value }}
+{% endfor %}

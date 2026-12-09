@@ -1,0 +1,13 @@
+# Both handlers listen to the same notification and run in this order: test the full
+# configuration first, so a bad change fails the run instead of being reloaded.
+- name: Test nginx configuration
+  ansible.builtin.command: /usr/sbin/nginx -t
+  changed_when: false
+  listen: Test and reload nginx
+
+- name: Reload nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: reloaded
+  listen: Test and reload nginx
+  ignore_errors: "{{ ansible_check_mode }}"   # not installed yet in a first --check run

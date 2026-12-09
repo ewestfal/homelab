@@ -1,0 +1,10 @@
+# Example only (RFC 5737 addresses). The real inventory lives in the private config repo
+# as $HOMELAB_CONFIG/inventory.yml and is picked up by ansible.cfg.
+all:
+  vars:
+    ansible_user: admin
+  children:
+    reverse_proxy:
+      hosts:
+        reverse-proxy:
+          ansible_host: 192.0.2.20

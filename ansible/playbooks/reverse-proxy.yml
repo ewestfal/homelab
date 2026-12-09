@@ -1,0 +1,6 @@
+- name: Configure the reverse proxy VM
+  hosts: reverse_proxy
+  become: true
+  roles:
+    - base
+    - nginx

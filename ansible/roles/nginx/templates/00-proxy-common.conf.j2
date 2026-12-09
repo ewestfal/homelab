@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+# (server_tokens off is already set in Debian's stock nginx.conf.)
+
+# Send "Connection: upgrade" only for WebSocket requests, "close" otherwise.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+# Requests for any hostname not listed in nginx_sites (including requests by IP address)
+# are dropped without a response.
+server {
+    listen {{ nginx_listen_port }} default_server;
+    listen [::]:{{ nginx_listen_port }} default_server;
+    server_name _;
+    return 444;
+}

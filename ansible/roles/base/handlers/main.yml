@@ -1,0 +1,12 @@
+# Both handlers listen to the same notification and run in this order: validate the full
+# sshd configuration first, so a bad setting fails the run instead of locking us out.
+- name: Validate sshd configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+  listen: Validate and reload sshd
+
+- name: Reload sshd
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  listen: Validate and reload sshd

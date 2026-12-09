@@ -1,0 +1,17 @@
+# Baseline for Debian 13 cloud-image VMs.
+
+base_timezone: Etc/UTC
+
+base_packages:
+  - qemu-guest-agent # lets Proxmox see IPs and shut the VM down cleanly
+  - unattended-upgrades # automatic security updates
+
+# sshd settings written to a drop-in (password auth is already off in the cloud image;
+# it is set again here so the baseline doesn't depend on image defaults).
+base_sshd_settings:
+  PermitRootLogin: "no"
+  PasswordAuthentication: "no"
+  KbdInteractiveAuthentication: "no"
+  X11Forwarding: "no"
+  MaxAuthTries: "3"
+  LoginGraceTime: "30"

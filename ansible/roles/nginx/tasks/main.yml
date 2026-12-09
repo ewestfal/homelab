@@ -1,0 +1,77 @@
+- name: Check the site definitions
+  ansible.builtin.assert:
+    that:
+      - item.name is match('^[a-z0-9][a-z0-9-]*$')
+      - item.server_name is string and item.server_name | length > 0
+      - item.upstream is match('^https?://')
+    fail_msg: "Each nginx_sites entry needs name (lowercase, dashes), server_name and an http(s):// upstream."
+    quiet: true
+  loop: "{{ nginx_sites }}"
+  loop_control:
+    label: "{{ item.name | default('?') }}"
+
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install shared proxy settings and the catch-all server
+  ansible.builtin.template:
+    src: 00-proxy-common.conf.j2
+    dest: /etc/nginx/conf.d/00-proxy-common.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Test and reload nginx
+
+- name: Install site configurations
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: "/etc/nginx/sites-available/{{ site.name }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ nginx_sites }}"
+  loop_control:
+    loop_var: site
+    label: "{{ site.name }}"
+  notify: Test and reload nginx
+
+- name: Enable site configurations
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ site.name }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ site.name }}.conf"
+    state: link
+    force: "{{ ansible_check_mode }}"   # in --check mode the target file may not exist yet
+  loop: "{{ nginx_sites }}"
+  loop_control:
+    loop_var: site
+    label: "{{ site.name }}"
+  notify: Test and reload nginx
+
+# sites-enabled is owned by this role: anything not in nginx_sites is disabled,
+# including Debian's "default" site.
+- name: Find enabled sites
+  ansible.builtin.find:
+    paths: /etc/nginx/sites-enabled
+    file_type: any
+  register: nginx_enabled
+
+- name: Disable sites that are not in nginx_sites
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ nginx_enabled.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when: (item.path | basename) not in (nginx_sites | map(attribute='name') | map('regex_replace', '$', '.conf') | list)
+  notify: Test and reload nginx
+
+- name: Ensure nginx is running and starts at boot
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"   # not installed yet in a first --check run
