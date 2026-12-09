@@ -1,9 +1,9 @@
 # Example values only (RFC 5737 / RFC 2606). Copy to your private config location,
 # fill in real values, and pass it with: tofu plan -var-file=<path>/home.tfvars
 #
-# Secrets are NOT set here. They come from the password manager as environment variables:
-#   PROXMOX_VE_API_TOKEN   = <user>@<realm>!<token-id>=<secret>
-#   TF_VAR_state_passphrase = <long random passphrase>
+# Secrets are NOT set here. scripts/tofu supplies them from the password manager:
+#   PROXMOX_VE_API_TOKEN = <user>@<realm>!<token-id>=<secret>
+#   TF_ENCRYPTION        = key_provider "pbkdf2" "state" { passphrase = "<long random passphrase>" }
 
 proxmox_endpoint    = "https://192.0.2.10:8006/"
 proxmox_node        = "<proxmox-node>"

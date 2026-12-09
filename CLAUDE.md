@@ -93,18 +93,23 @@ Separate state roots (Proxmox, DNS, AWS) are fine once their lifecycles diverge.
 ## Commands
 
 ```sh
-cd terraform/environments/home
-tofu fmt -check -recursive
-tofu init
-tofu validate
-tofu plan -var-file="$HOMELAB_CONFIG/home.tfvars" -out="$HOMELAB_CONFIG/tfplan"  # owner reviews
-tofu apply "$HOMELAB_CONFIG/tfplan"
+# scripts/tofu <env> ... injects secrets from 1Password (PROXMOX_VE_API_TOKEN via op run,
+# TF_ENCRYPTION via op inject), adds -var-file and the backend state path automatically.
+tofu fmt -check -recursive terraform
+scripts/tofu home init
+scripts/tofu home validate
+scripts/tofu home plan -out="$HOMELAB_CONFIG/tfplan"      # owner reviews
+scripts/tofu home apply "$HOMELAB_CONFIG/tfplan"
 
 ansible-playbook -i "$HOMELAB_CONFIG/inventory.yml" ansible/playbooks/reverse-proxy.yml --check --diff
 nginx -t                   # on the proxy, before every reload
 ```
 
-(`$HOMELAB_CONFIG` is the local clone of the private `homelab-config` repo.)
+(`$HOMELAB_CONFIG` is the local clone of the private `homelab-config` repo. Non-interactive
+shells don't load `~/.zshrc`, so export it explicitly there.)
+
+Never run `tofu show -json` on a plan or state and print the result: it may contain sensitive values.
+New VMs need a per-VM Proxmox grant before the first apply (see `docs/proxmox-bootstrap.md`).
 
 ## Rules
 

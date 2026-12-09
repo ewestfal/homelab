@@ -1,15 +1,5 @@
-# --- Secrets (injected from the password manager; never put these in a tfvars file) ---
-
-variable "state_passphrase" {
-  description = "Passphrase for state and plan encryption (at least 16 characters). Set via TF_VAR_state_passphrase."
-  type        = string
-  sensitive   = true
-
-  validation {
-    condition     = length(var.state_passphrase) >= 16
-    error_message = "state_passphrase must be at least 16 characters."
-  }
-}
+# Secrets are never variables here: the Proxmox token comes from PROXMOX_VE_API_TOKEN and
+# the state encryption key from TF_ENCRYPTION (see versions.tf and scripts/tofu).
 
 # --- Proxmox ---
 

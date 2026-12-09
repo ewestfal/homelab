@@ -12,13 +12,15 @@ terraform {
   #   tofu init -backend-config="path=$HOMELAB_CONFIG/state/home.tfstate"
   backend "local" {}
 
-  # State and saved plans are encrypted at rest. The passphrase comes from the
-  # password manager at runtime (TF_VAR_state_passphrase); it is never stored in either repo.
+  # State and saved plans are encrypted at rest. The key provider is NOT defined here:
+  # it is supplied at runtime through the TF_ENCRYPTION environment variable (merged with
+  # this block), so the passphrase never becomes an OpenTofu variable and can't appear in
+  # plans or `tofu show -json` output. scripts/tofu sets it from the password manager:
+  #
+  #   key_provider "pbkdf2" "state" {
+  #     passphrase = "<at least 16 characters>"
+  #   }
   encryption {
-    key_provider "pbkdf2" "state" {
-      passphrase = var.state_passphrase
-    }
-
     method "aes_gcm" "state" {
       keys = key_provider.pbkdf2.state
     }
