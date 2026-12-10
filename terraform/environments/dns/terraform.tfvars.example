@@ -9,10 +9,12 @@ zone_id   = "0123456789abcdef0123456789abcdef"
 zone_name = "example.com"
 
 records = {
-  # LAN-only names: public records that point at the reverse proxy's private address.
+  # Public records for the reverse proxy. With ddns = true a dynamic DNS updater keeps the
+  # address current (e.g. the home connection's public IPv4).
   home = {
     type    = "A"
     content = "192.0.2.20"
+    ddns    = true
   }
   photos = {
     type    = "A"
@@ -23,5 +25,6 @@ records = {
     name    = "home"
     type    = "AAAA"
     content = "2001:db8::20"
+    ddns    = true
   }
 }

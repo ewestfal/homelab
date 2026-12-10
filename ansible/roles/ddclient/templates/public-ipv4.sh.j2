@@ -1,0 +1,5 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Prints this network's public IPv4 address for ddclient (cmdv4). ddclient 3.11 can't pass
+# arguments to cmdv4, hence this wrapper.
+exec /usr/bin/curl -4 -fsS -m 15 {{ ddclient_ipv4_lookup_url | quote }}

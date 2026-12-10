@@ -1,0 +1,91 @@
+- name: Check ddclient settings
+  ansible.builtin.assert:
+    that:
+      - ddclient_zone | length > 0
+      - ddclient_hosts | length > 0
+      - ddclient_update_ipv4 or ddclient_update_ipv6
+    fail_msg: "Set ddclient_zone and ddclient_hosts (see roles/ddclient/defaults/main.yml)."
+    quiet: true
+
+- name: Read the Cloudflare token from the environment
+  ansible.builtin.set_fact:
+    ddclient_cloudflare_token: "{{ lookup('ansible.builtin.env', ddclient_cloudflare_token_env) }}"
+  no_log: true
+
+# Without a token in the environment, keep the one already in the config so that other
+# settings can still be changed without the password manager.
+- name: Read the current ddclient config
+  ansible.builtin.slurp:
+    src: /etc/ddclient.conf
+  register: ddclient_current_config
+  failed_when: false
+  no_log: true
+  when: ddclient_cloudflare_token | length == 0
+
+- name: Keep the token already on the host
+  ansible.builtin.set_fact:
+    ddclient_cloudflare_token: >-
+      {{ ddclient_current_config.content | b64decode
+         | regex_search('^password=(\S+)', '\1', multiline=True) | default([''], true) | first }}
+  no_log: true
+  when:
+    - ddclient_cloudflare_token | length == 0
+    - ddclient_current_config.content is defined
+
+- name: Check that a Cloudflare token is available
+  ansible.builtin.assert:
+    that: ddclient_cloudflare_token | length > 0
+    fail_msg: >-
+      No Cloudflare token: set {{ ddclient_cloudflare_token_env }} (e.g. with op run) on the
+      first run or to rotate it.
+    quiet: true
+
+- name: Install the public IPv4 lookup script
+  ansible.builtin.template:
+    src: public-ipv4.sh.j2
+    dest: "{{ ddclient_ipv4_lookup_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  when: ddclient_update_ipv4
+
+# Written before the package is installed: its install script only generates these files when
+# they don't exist yet.
+- name: Write the ddclient service settings
+  ansible.builtin.template:
+    src: default-ddclient.j2
+    dest: /etc/default/ddclient
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart ddclient
+
+- name: Write the ddclient config (contains the token)
+  ansible.builtin.template:
+    src: ddclient.conf.j2
+    dest: /etc/ddclient.conf
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+  notify: Restart ddclient
+
+- name: Install ddclient
+  ansible.builtin.apt:
+    name: ddclient
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Restart for a changed config before the "started" check below, so ddclient isn't started and
+# then restarted in the middle of an update (it then waits 5 minutes before retrying that name).
+- name: Apply config changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Run ddclient as a service
+  ansible.builtin.systemd_service:
+    name: ddclient
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"

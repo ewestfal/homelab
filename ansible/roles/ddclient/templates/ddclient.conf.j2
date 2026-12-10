@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+# Dynamic DNS for {{ ddclient_zone }}. ddclient only changes the content of existing records.
+ssl=yes
+{% if ddclient_update_ipv4 %}
+usev4=cmdv4
+cmdv4={{ ddclient_ipv4_lookup_script }}
+{% endif %}
+{% if ddclient_update_ipv6 %}
+usev6=ifv6
+ifv6={{ ddclient_ipv6_interface }}
+{% endif %}
+
+protocol=cloudflare, \
+zone={{ ddclient_zone }}, \
+ttl=1, \
+login=token, \
+password={{ ddclient_cloudflare_token }} \
+{{ ddclient_hosts | join(',') }}

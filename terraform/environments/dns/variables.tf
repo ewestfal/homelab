@@ -22,6 +22,10 @@ variable "records" {
     home.example.com) unless name is set, which lets one name have several records
     (e.g. an A and an AAAA). Records are DNS-only (not proxied through Cloudflare) unless
     proxied = true.
+
+    Set ddns = true for records whose content a dynamic DNS updater keeps current (e.g. the
+    ddclient Ansible role): OpenTofu creates them with the given content and then ignores
+    content changes, so the updater's values aren't reverted.
   EOT
   type = map(object({
     name    = optional(string) # relative to the zone; defaults to the key
@@ -30,6 +34,7 @@ variable "records" {
     proxied = optional(bool, false)
     ttl     = optional(number, 1) # 1 = automatic
     comment = optional(string)
+    ddns    = optional(bool, false)
   }))
 
   validation {

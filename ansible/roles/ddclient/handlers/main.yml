@@ -1,0 +1,5 @@
+- name: Restart ddclient
+  ansible.builtin.systemd_service:
+    name: ddclient
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"

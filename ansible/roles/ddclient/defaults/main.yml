@@ -1,0 +1,28 @@
+# Dynamic DNS: keeps existing Cloudflare records pointing at this host's current addresses.
+# ddclient only updates the content of records that already exist (create them with OpenTofu,
+# marked ddns = true) and never creates, deletes or renames records.
+
+# The zone and the fully qualified names to keep updated, e.g.:
+#   ddclient_zone: example.com
+#   ddclient_hosts: [home.example.com, photos.example.com]
+ddclient_zone: ""
+ddclient_hosts: []
+
+# A records: the network's public IPv4, looked up on the web (this host is behind NAT).
+# The URL must return just the address. It is fetched by a small wrapper script (cmdv4), not by
+# ddclient's own web lookup (webv4): ddclient 3.11 scans the response headers too and can pick up
+# an IPv4-looking string from a cookie (Cloudflare's __cf_bm cookie contains e.g. "-1.0.1.1-").
+ddclient_update_ipv4: true
+ddclient_ipv4_lookup_url: https://ipv4.icanhazip.com
+ddclient_ipv4_lookup_script: /usr/local/bin/ddclient-public-ipv4
+
+# AAAA records: this host's own global IPv6 address, read from the interface.
+ddclient_update_ipv6: true
+ddclient_ipv6_interface: "{{ ansible_facts.default_ipv6.interface | default('eth0') }}"
+
+# How often to check (ddclient --daemon syntax, e.g. 300 or 5m).
+ddclient_interval: 5m
+
+# Environment variable holding a Cloudflare API token with Zone > DNS > Edit on the zone.
+# Needed on the first run or to rotate it; otherwise the token already on the host is kept.
+ddclient_cloudflare_token_env: DDCLIENT_CLOUDFLARE_API_TOKEN

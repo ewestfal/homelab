@@ -80,6 +80,35 @@ it expires; `certbot renew --dry-run` shows the error.
 3. `sudo certbot renew --dry-run` on the proxy.
 4. Delete the old token in Cloudflare.
 
+## Dynamic DNS
+
+`ddclient` (Debian package, Ansible role `ddclient`) runs on the proxy and checks every 5 minutes:
+
+- **A records:** the public IPv4, from a lookup URL that returns only the address
+  (`ddclient_ipv4_lookup_url`). It's fetched by a small wrapper script rather than by ddclient's
+  built-in web lookup, because ddclient 3.11 also scans response headers for an address and can
+  pick up a wrong one from a cookie.
+- **AAAA records:** the proxy's own global IPv6 address, read from its interface.
+
+When an address changes, ddclient updates the existing record's content through the Cloudflare
+API. It doesn't create, delete or rename records, and leaves comments alone. In OpenTofu these
+records have `ddns = true`, which makes OpenTofu ignore content changes so it doesn't put the
+old address back. ddclient needs a token with DNS edit on the zone (`DDCLIENT_CLOUDFLARE_API_TOKEN`
+on the first playbook run or to rotate it; it can be the certbot token). It's stored in
+`/etc/ddclient.conf` (root, 0600).
+
+Check it on the proxy:
+
+```sh
+systemctl status ddclient
+journalctl -u ddclient -n 20          # SUCCESS / FAILED lines per name and address family
+sudo cat /var/cache/ddclient/ddclient.cache | grep -o 'host=[^,]*\|ipv[46]=[^,]*'
+```
+
+A failed update is retried after 5 minutes. If the records ever hold a wrong address, stop
+ddclient first (`sudo systemctl disable --now ddclient`), then fix the record: either set
+`ddns = false` on it temporarily and plan and apply, or correct it in the Cloudflare dashboard.
+
 ## Rollback
 
 | To undo | Do |
@@ -89,6 +118,7 @@ it expires; `certbot renew --dry-run` shows the error.
 | All DNS records | `scripts/tofu dns destroy` (only removes records OpenTofu created). |
 | The certificate | `sudo certbot delete --cert-name example.com` on the proxy (after removing it from nginx). |
 | The certbot token | Delete it in Cloudflare, then `sudo rm /etc/letsencrypt/cloudflare.ini` on the proxy. |
+| Dynamic DNS | `sudo systemctl disable --now ddclient` on the proxy (records keep their last address), then remove the role from the playbook. |
 | Public access (fast) | Delete the router's port forward for TCP 443. The sites stop working from outside at once; the LAN keeps working over IPv6. |
 | Public access (DNS) | Point the A records back at the proxy's private address (or remove them), then plan and apply. |
 
@@ -112,8 +142,8 @@ record, fail, and fall back to IPv4 within a fraction of a second ("Happy Eyebal
 Caveats:
 - A LAN device that uses IPv4 for these names goes through the hairpin. Only these names are
   affected; other internet traffic is not.
-- The AAAA record depends on the ISP keeping the same IPv6 prefix, and the A record on the same
-  public IPv4 address. Check both after an outage or a gateway replacement.
+- If the ISP changes the public IPv4 address or the IPv6 prefix, the dynamic DNS updater
+  (below) corrects the records within about 5 minutes.
 
 **Testing.** From a phone on mobile data with Wi-Fi off, open each site in a browser and in the
 apps. On the proxy, `sudo tcpdump -ni eth0 'tcp dst port 443 and not src net <lan-cidr>'` shows
