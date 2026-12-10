@@ -11,9 +11,16 @@ Example values only: `example.com`, `192.0.2.20`. Real values live in the privat
 | Wildcard certificate `*.example.com` | Proxy VM, `/etc/letsencrypt/live/example.com/` | Ansible role `certbot` (Let's Encrypt, DNS-01) |
 | HTTPS server blocks, HTTP→HTTPS redirect | Proxy VM, nginx | Ansible role `nginx` |
 
-The records point at the proxy's **private** LAN address and are DNS-only (not proxied through
-Cloudflare). Anyone can resolve the names, but from outside the LAN they lead nowhere. Nothing
-is forwarded from the internet in this setup.
+All records are DNS-only (not proxied through Cloudflare). Each name has two records; see
+[Public access](#public-access) for why:
+
+| Record | Points at | Used by |
+|---|---|---|
+| A | The home connection's public IPv4 address (router forwards TCP 443 to the proxy) | Clients outside the LAN |
+| AAAA | The proxy VM's own global IPv6 address | Clients inside the LAN |
+
+A LAN-only setup is the same with one A record per name pointing at the proxy's private address
+and no port forward.
 
 A wildcard certificate is used so the individual hostnames don't appear in public Certificate
 Transparency logs (the DNS records themselves are still public).
@@ -82,6 +89,32 @@ it expires; `certbot renew --dry-run` shows the error.
 | All DNS records | `scripts/tofu dns destroy` (only removes records OpenTofu created). |
 | The certificate | `sudo certbot delete --cert-name example.com` on the proxy (after removing it from nginx). |
 | The certbot token | Delete it in Cloudflare, then `sudo rm /etc/letsencrypt/cloudflare.ini` on the proxy. |
+| Public access (fast) | Delete the router's port forward for TCP 443. The sites stop working from outside at once; the LAN keeps working over IPv6. |
+| Public access (DNS) | Point the A records back at the proxy's private address (or remove them), then plan and apply. |
 
-Public exposure (router port forward, public records pointing at the WAN address) is a separate,
-later step and is not part of this setup.
+## Public access
+
+The router forwards TCP 443 (IPv4) to the proxy. Only nginx answers there: it serves the
+configured names, rejects TLS handshakes for any other name, and rate-limits login endpoints.
+Port 80 is not forwarded, and nothing else on the LAN is reachable.
+
+**Why the AAAA records.** Many ISP gateways handle hairpin NAT (a LAN client connecting to the
+home's own public IPv4) poorly: connections time out, and the proxy sees every LAN client as
+the gateway's address, which breaks per-client login bans and rate limits. LAN clients prefer
+IPv6, so with an AAAA record pointing at the proxy's global IPv6 address they connect to it
+directly, with no NAT and no per-device setup.
+
+**Why outside clients still use IPv4.** Some gateways can't open a single inbound IPv6 port
+safely (for example, a stateless packet filter whose "drop everything else" rule also drops
+replies to outbound traffic). With inbound IPv6 left blocked, outside clients try the AAAA
+record, fail, and fall back to IPv4 within a fraction of a second ("Happy Eyeballs").
+
+Caveats:
+- A LAN device that uses IPv4 for these names goes through the hairpin. Only these names are
+  affected; other internet traffic is not.
+- The AAAA record depends on the ISP keeping the same IPv6 prefix, and the A record on the same
+  public IPv4 address. Check both after an outage or a gateway replacement.
+
+**Testing.** From a phone on mobile data with Wi-Fi off, open each site in a browser and in the
+apps. On the proxy, `sudo tcpdump -ni eth0 'tcp dst port 443 and not src net <lan-cidr>'` shows
+whether outside connections arrive.

@@ -1,0 +1,8 @@
+# Host firewall (nftables) for a single-purpose VM: everything inbound is dropped except
+# established traffic, loopback, ICMP/ICMPv6 (needed for IPv6 neighbour discovery and path MTU),
+# SSH from the listed networks, and the public TCP ports.
+#
+# Set the real admin network in the private config repo, e.g.:
+#   firewall_ssh_allowed_cidrs: ["192.0.2.0/24"]
+firewall_ssh_allowed_cidrs: []
+firewall_public_tcp_ports: [80, 443]

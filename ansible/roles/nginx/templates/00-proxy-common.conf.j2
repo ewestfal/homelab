@@ -7,6 +7,10 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# Shared per-client-IP limit for login endpoints (see rate_limited_paths in nginx_sites).
+limit_req_zone $binary_remote_addr zone=login:10m rate={{ nginx_login_rate }};
+limit_req_status 429;
+
 # Requests for any hostname not listed in nginx_sites (including requests by IP address)
 # are dropped without a response.
 server {

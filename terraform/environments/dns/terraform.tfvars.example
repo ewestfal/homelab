@@ -18,4 +18,10 @@ records = {
     type    = "A"
     content = "192.0.2.20"
   }
+  # A second record for the same name needs its own key and an explicit name.
+  home-v6 = {
+    name    = "home"
+    type    = "AAAA"
+    content = "2001:db8::20"
+  }
 }

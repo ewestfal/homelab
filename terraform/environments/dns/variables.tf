@@ -18,10 +18,13 @@ variable "zone_name" {
 
 variable "records" {
   description = <<-EOT
-    DNS records to manage, keyed by the name relative to the zone (e.g. "home" for
-    home.example.com). Records are DNS-only (not proxied through Cloudflare) unless proxied = true.
+    DNS records to manage. The key is the name relative to the zone (e.g. "home" for
+    home.example.com) unless name is set, which lets one name have several records
+    (e.g. an A and an AAAA). Records are DNS-only (not proxied through Cloudflare) unless
+    proxied = true.
   EOT
   type = map(object({
+    name    = optional(string) # relative to the zone; defaults to the key
     type    = string
     content = string
     proxied = optional(bool, false)

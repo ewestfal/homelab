@@ -1,0 +1,35 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+        iif "lo" accept
+
+        meta l4proto icmp accept
+        meta l4proto ipv6-icmp accept
+
+{% if firewall_ssh_allowed_cidrs | reject('search', ':') | list | length > 0 %}
+        ip saddr { {{ firewall_ssh_allowed_cidrs | reject('search', ':') | list | join(', ') }} } tcp dport 22 accept
+{% endif %}
+{% if firewall_ssh_allowed_cidrs | select('search', ':') | list | length > 0 %}
+        ip6 saddr { {{ firewall_ssh_allowed_cidrs | select('search', ':') | list | join(', ') }} } tcp dport 22 accept
+{% endif %}
+{% if firewall_public_tcp_ports | length > 0 %}
+        tcp dport { {{ firewall_public_tcp_ports | join(', ') }} } accept
+{% endif %}
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}

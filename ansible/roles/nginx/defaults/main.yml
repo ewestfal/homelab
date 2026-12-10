@@ -18,13 +18,24 @@ nginx_tls_certificate_key: ""
 #     server_name: home.example.com
 #     upstream: http://192.0.2.30:8123
 #     response_buffering: false       # stream responses straight through
+#     rate_limited_paths: [/auth/login_flow]
 #   - name: immich
 #     server_name: photos.example.com
 #     upstream: http://192.0.2.31:2283
 #     client_max_body_size: 50000M    # multi-GB video uploads
 #     request_buffering: false        # stream uploads instead of spooling them on the proxy
 #     proxy_timeout: 600s
+#     rate_limited_paths: [/api/auth/login]
 #
 # Optional keys and their defaults: client_max_body_size (1m), proxy_timeout (60s),
-# request_buffering (true), response_buffering (true).
+# request_buffering (true), response_buffering (true), rate_limited_paths ([], prefix matches).
 nginx_sites: []
+
+# Login rate limit, per client IP, for each site's rate_limited_paths (e.g. the login API).
+# Requests over the limit get 429. Burst allows a few quick retries before limiting starts.
+nginx_login_rate: 10r/m
+nginx_login_burst: 10
+
+# HSTS max-age in seconds when serving HTTPS (0 = no header). Start short so it can be rolled
+# back quickly; raise to 31536000 (one year) once HTTPS is settled.
+nginx_hsts_max_age: 86400

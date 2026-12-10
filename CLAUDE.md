@@ -65,11 +65,11 @@ Steps, each one reviewed before the next:
 | DNS | **Cloudflare**, records managed by OpenTofu in their own state root (`terraform/environments/dns`) |
 | Certificates | **Let's Encrypt wildcard via certbot DNS-01** (Cloudflare plugin, Debian packages). No inbound port needed. See `docs/dns-and-certificates.md`. |
 | Cloudflare tokens | Two, both DNS Edit on the one zone: one for OpenTofu (workstation only), one for certbot (stored root-only on the proxy for renewals) |
-| LAN name resolution | Public DNS-only A records pointing at the proxy's private IP |
+| Public access | Router port forward of TCP 443 (IPv4) to the proxy. HA and Immich are both public. |
+| LAN name resolution | AAAA records pointing at the proxy's global IPv6 (LAN clients connect directly, avoiding the gateway's flaky hairpin NAT); A records point at the public IPv4. Inbound IPv6 stays blocked at the gateway. See `docs/dns-and-certificates.md`. |
 
-Still open, so ask rather than assume: whether WAN inbound 443 is possible (residential ISP
-gateway; check for CGNAT); whether Immich is public or VPN-only; how the public names will
-resolve inside the LAN once something is exposed (split DNS vs hairpin NAT).
+Still open, so ask rather than assume: how the DNS records follow a change of public IPv4 address
+or IPv6 prefix (DDNS updater on the proxy is the likely answer).
 
 ## Existing environment (brownfield: do NOT manage or modify yet)
 

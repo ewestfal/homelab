@@ -1,0 +1,5 @@
+- name: Load firewall rules
+  ansible.builtin.systemd_service:
+    name: nftables
+    state: restarted
+  ignore_errors: "{{ ansible_check_mode }}"   # not installed yet in a first --check run
