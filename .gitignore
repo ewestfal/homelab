@@ -119,3 +119,11 @@ handoff*.md
 *.swp
 *.swo
 *~
+
+# ---------------------------------------------------------------------------
+# Build artifacts
+# ---------------------------------------------------------------------------
+# Lambda deployment packages built by OpenTofu's archive_file
+.build/
+__pycache__/
+*.pyc

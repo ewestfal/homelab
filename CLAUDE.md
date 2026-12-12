@@ -33,18 +33,19 @@ one and referenced as `$HOMELAB_CONFIG` (`export HOMELAB_CONFIG="$HOME/Projects/
 
 ## Current focus
 
-**Provision an nginx reverse proxy VM on Proxmox with OpenTofu, then configure it with Ansible.**
-This is the first resource managed by IaC. It will put trusted HTTPS in front of Home Assistant
-and Immich, and later supply the public HTTPS endpoint that the manual Alexa Smart Home
-skill (AWS Lambda) needs.
+**Done and in production:**
+- An nginx reverse proxy VM (OpenTofu + Ansible) gives Home Assistant and Immich trusted public
+  HTTPS. Cloudflare DNS, a Let's Encrypt wildcard certificate and ddclient go with it
+  (`docs/dns-and-certificates.md`).
+- A manual Alexa Smart Home skill drives a Lambda bridge to Home Assistant. Its AWS root holds the
+  Lambda, its IAM role, its log group and a cost budget (`docs/alexa-smart-home.md`).
 
-Steps, each one reviewed before the next:
-1. Read-only discovery (Proxmox version, node, storage, bridges, free VM IDs, network). The results
-   go in the external config, **not** this repo.
-2. Write the OpenTofu config for the proxy VM, then `fmt` / `validate` / `plan`. **Stop for owner review.**
-3. Apply the approved plan. Verify cloud-init, SSH and the guest agent.
-4. Use Ansible to install and configure nginx. Test routing **on the LAN only**.
-5. Later, each needing approval: domain, DNS, certificates, router port forward, public exposure.
+No active build work. Ideas for later, each needing approval:
+- Immich 2FA (OIDC)
+- Raising the HSTS max-age
+- CloudWatch alarms for Lambda errors
+- Backup and disaster-recovery runbooks
+- CI validation
 
 ## Decisions
 
@@ -60,7 +61,12 @@ Steps, each one reviewed before the next:
 | Environment config | Private `homelab-config` repo (`$HOMELAB_CONFIG`) |
 | Secrets | **1Password**, injected at runtime via `op run` / `op://` references |
 | State | Local, encrypted (OpenTofu native state encryption), in `$HOMELAB_CONFIG/state/` (gitignored), backed up separately. Remote backend later. |
-| Alexa | Manual Alexa Smart Home skill + Lambda, not a subscription. This is a later phase. |
+| Alexa | Manual Alexa Smart Home skill (developer console, Dev stage) + our own Lambda bridge (`services/alexa-smart-home`, stdlib Python). No Nabu Casa subscription. See `docs/alexa-smart-home.md`. |
+| Alexa exposure | HA `alexa.smart_home` with an explicit `include_entities` allowlist. Expose coordination scripts, not raw device power (e.g. TV and projector stay hidden). The skill is linked as a dedicated **non-admin** HA user. |
+| Lambda auth | Account-linking OAuth only. **No long-lived HA token** and no debug mode. Certificate verification is always on. Tokens and request bodies are never logged. |
+| AWS account | Standard ("advanced") sign-up with a root user. The new "projects" sign-up was rejected because it locks US accounts to us-east-2, and English (US) Alexa skills need **us-east-1**. |
+| AWS auth | Root user: MFA, no access keys. An admin IAM user (passkey MFA, no access keys) signs in with `aws login` (temporary credentials). OpenTofu uses a `credential_process` profile that wraps it. |
+| AWS state | Separate root `terraform/environments/aws`, same encrypted local state and `scripts/tofu` flow. `allowed_account_ids` pins the account. |
 | nginx install | **Debian package** on the VM (not Docker), so security fixes come with unattended-upgrades |
 | DNS | **Cloudflare**, records managed by OpenTofu in their own state root (`terraform/environments/dns`) |
 | Certificates | **Let's Encrypt wildcard via certbot DNS-01** (Cloudflare plugin, Debian packages). No inbound port needed. See `docs/dns-and-certificates.md`. |
@@ -79,14 +85,16 @@ The Proxmox host is old and has limited resources, so keep new guests small.
 Check facts (addresses, IDs, storage, bridges) against the live system before using them, and
 never hardcode common defaults like `vmbr0` or `local-lvm`. Make them variables.
 
-## Repository layout (planned; create directories only when needed)
+## Repository layout (create directories only when needed)
 
 ```
-terraform/environments/home/   # root module: versions.tf, providers.tf, main.tf, variables.tf, outputs.tf
+terraform/environments/home/   # Proxmox root module: versions.tf, providers.tf, main.tf, variables.tf, outputs.tf
                                # + terraform.tfvars.example (placeholders only)
+terraform/environments/dns/    # Cloudflare DNS records (separate state)
+terraform/environments/aws/    # Alexa Lambda, IAM, logs, budget (separate state)
 terraform/modules/proxmox-vm/  # reusable VM module
-ansible/                       # playbooks/, roles/ (e.g. nginx), inventory.example.yml
-services/reverse-proxy/        # nginx config templates (values filled in from variables)
+ansible/                       # playbooks/, roles/ (base, firewall, certbot, nginx, ddclient)
+services/alexa-smart-home/     # Lambda source + unit tests (packaged by OpenTofu's archive_file)
 docs/                          # architecture, deployment, disaster recovery runbooks (generic)
 ```
 
@@ -105,6 +113,10 @@ scripts/tofu home apply "$HOMELAB_CONFIG/tfplan"
 
 scripts/tofu dns plan -out="$HOMELAB_CONFIG/dns.tfplan"   # Cloudflare records; same flow
 
+aws login --profile homelab                               # first: browser sign-in, temporary credentials (12 h max)
+scripts/tofu aws plan -out="$HOMELAB_CONFIG/aws.tfplan"   # Alexa Lambda + budget; same flow
+(cd services/alexa-smart-home && python3 -I -m unittest -v)   # Lambda unit tests
+
 # Ansible (run from ansible/; ansible.cfg points at the inventory in $HOMELAB_CONFIG).
 # op run supplies CERTBOT_CLOUDFLARE_API_TOKEN; it's only required on first run or to rotate it.
 op run --env-file="$HOMELAB_CONFIG/ansible.env.tpl" -- ansible-playbook playbooks/reverse-proxy.yml --check --diff
@@ -114,6 +126,7 @@ nginx -t                   # on the proxy, before every reload (the roles' handl
 (`$HOMELAB_CONFIG` is the local clone of the private `homelab-config` repo. Non-interactive
 shells don't load `~/.zshrc`, so export it explicitly there.)
 
+Never invoke the Alexa Lambda with a fake token: HA counts the 401 toward its IP ban.
 Never run `tofu show -json` on a plan or state and print the result: it may contain sensitive values.
 New VMs need a per-VM Proxmox grant before the first apply (see `docs/proxmox-bootstrap.md`).
 

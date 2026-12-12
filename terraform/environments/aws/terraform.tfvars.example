@@ -1,0 +1,15 @@
+# Example values only. Copy to your private config location as aws.tfvars; scripts/tofu
+# passes it automatically.
+#
+# Secrets are NOT set here. scripts/tofu supplies them:
+#   AWS_PROFILE   = <credential_process profile for a short-lived `aws login` session> (aws.env.tpl)
+#   TF_ENCRYPTION = key_provider "pbkdf2" "state" { passphrase = "<long random passphrase>" }
+
+account_id          = "123456789012"
+region              = "us-east-1"
+budget_limit_usd    = 5
+budget_alert_emails = ["admin@example.com"]
+
+# Alexa Smart Home skill (developer console > skill > Smart Home, "Your Skill ID")
+alexa_skill_id     = "amzn1.ask.skill.00000000-0000-0000-0000-000000000000"
+home_assistant_url = "https://ha.example.com"
